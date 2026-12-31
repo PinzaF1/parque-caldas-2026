@@ -52,7 +52,9 @@ button,input,textarea,select{font:inherit}
   <div id="hint">Elige tu personaje para caminar por la plaza</div>
   <div id="tools">
     <button class="btn" id="bMus" type="button" aria-pressed="false" aria-label="Música" title="Música">♪</button>
+    <button class="btn" id="bFoto" type="button">Foto</button>
     <button class="btn red" id="bFw" type="button" hidden>Pólvora</button>
+    <button class="btn" id="bHug" type="button" hidden>Abrazar</button>
     <button class="btn" id="bSk8" type="button" hidden>Bajar de la patineta</button>
   </div>
   <div id="mode"></div>
@@ -120,6 +122,18 @@ label{display:block;font-weight:600;margin:10px 0 4px}
   </div>
 </div>
 
+<style>
+#fotoWrap{background:#1a1030;border:3px solid var(--wood);border-radius:6px;overflow:hidden}
+#fotoWrap img{display:block;width:100%;height:auto;image-rendering:pixelated}
+</style>
+<div class="veil" id="vFoto" role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="box" style="width:min(720px,100%)">
+    <h2 id="fTitle">Foto de todos</h2>
+    <div id="fotoWrap"><img id="fotoImg" alt="Foto grupal de todos los invitados frente a la Catedral"></div>
+    <p class="small" id="fotoTip">Si en el celular no se descarga, mantén presionada la foto y elige "Guardar imagen".</p>
+    <div class="row"><a class="btn on" id="fotoDl" download="parque-caldas-2026.png" href="#" style="text-decoration:none;display:inline-flex;align-items:center">Descargar foto</a><button class="btn red" id="fotoClose" type="button">Cerrar</button></div>
+  </div>
+</div>
 <div class="veil" id="vInfo" role="dialog" aria-modal="true" aria-labelledby="iTitle">
   <div class="box">
     <h2 id="iTitle"></h2>
@@ -726,6 +740,7 @@ function applyFriends(map) {
     const [sx, sy] = hasPos ? [f.x, f.y] : spot(i, ids.length);
     if (!e) e = ents[id] = { x: sx, y: sy, tx: sx, ty: sy, sx, sy, dir: f.dir || 'd', mv: false, st: 0, wait: 1 + Math.random() * 4, remoteT: -1e9, fw: f.fw };
     else if (f.fw && f.fw !== e.fw) { e.fw = f.fw; if (id !== S.me) launch(e.x, e.y, f.fwT); }
+    if (e && f.hug && f.hug.t !== e.hugT) { const first = e.hugT === undefined; e.hugT = f.hug.t; if (!first && id !== S.me && Date.now() - f.hug.t < 20000) hugFx(id, f.hug.to); }
     else if (id !== S.me && (e.sx !== sx || e.sy !== sy)) { e.sx = sx; e.sy = sy; e.tx = sx; e.ty = sy; e.remoteT = performance.now(); e.wait = 0; if (Math.hypot(e.x - sx, e.y - sy) > 160) { e.x = sx; e.y = sy; } }
   });
   for (const id in ents) if (!S.friends[id]) delete ents[id];
@@ -895,9 +910,12 @@ let mark = null;
 
 /* ---------- Movimiento ---------- */
 let lastSync = 0;
+let PH = null;
+function gather(e, dt) { const dx = e.phx - e.x, dy = e.phy - e.y, d = Math.hypot(dx, dy); if (d > 1) { const sp = Math.min(d, 90 * dt); e.x += dx / d * sp; e.y += dy / d * sp; e.mv = true; e.st += dt; e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'); } else { e.mv = false; e.dir = 'd'; } }
 function update(dt, now) {
   const me = S.me && ents[S.me];
-  if (me) {
+  if (PH) for (const id in ents) gather(ents[id], dt);
+  if (me && !PH) {
     let vx = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), vy = (keys.d ? 1 : 0) - (keys.u ? 1 : 0);
     if (!vx && !vy && me.goal) { const dx = me.goal[0] - me.x, dy = me.goal[1] - me.y, d = Math.hypot(dx, dy); if (d < 1.5) { me.goal = null; mark = null; } else { vx = dx / d; vy = dy / d; } }
     const wasMv = me.mv;
@@ -914,7 +932,7 @@ function update(dt, now) {
     me.tx = me.x; me.ty = me.y;
   }
   for (const id in ents) {
-    if (id === S.me) continue;
+    if (id === S.me || PH) continue;
     const e = ents[id], f = S.friends[id], live = now - (e.remoteT ?? -1e9) < 15000;
     if (!live && !still) {
       if (e.wait > 0) { e.wait -= dt; e.mv = false; continue; }
@@ -956,7 +974,16 @@ function sync(me, now) {
 /* ---------- Nieve y fuegos ---------- */
 seedV = 99;
 const FLAKES = Array.from({ length: 110 }, () => ({ x: rnd() * WW - PADX, y: rnd() * HH - TOP, s: .3 + rnd() * .8, z: 1, p: rnd() * 6, c: ['#f4c542', '#ff5a8a', '#7ad1ff', '#9dff8a', '#e0e0f0', '#ffb04a'][rnd() * 6 | 0] }));
-const SPARKS = [], ROCKETS = [];
+const SPARKS = [], ROCKETS = [], HEARTS = [];
+function hugFx(a, b) {
+  const A = ents[a], B = ents[b]; if (!A || !B) return;
+  const side = A.x <= B.x ? 1 : -1, until = performance.now() + 2600;
+  A.hugUntil = B.hugUntil = until; A.hugDir = side > 0 ? 'r' : 'l'; B.hugDir = side > 0 ? 'l' : 'r';
+  const mx = (A.x + B.x) / 2, my = Math.min(A.y, B.y) - 30;
+  for (let i = 0; i < 9; i++) HEARTS.push({ x: mx + (Math.random() - .5) * 14, y: my + Math.random() * 6, t: -i * .18, l: 1.8, col: ['#ff5a8a', '#ff8ad8', '#ff3b5c'][i % 3] });
+  if (b === S.me && S.friends[a]) toast('¡' + S.friends[a].name + ' te dio un abrazo!');
+}
+function drawHeart(x, y, c) { x = Math.round(x); y = Math.round(y); P(fx, x - 2, y, 2, 1, c); P(fx, x + 1, y, 2, 1, c); P(fx, x - 3, y + 1, 7, 2, c); P(fx, x - 2, y + 3, 5, 1, c); P(fx, x - 1, y + 4, 3, 1, c); P(fx, x, y + 5, 1, 1, c); P(fx, x - 2, y + 1, 1, 1, '#ffffff'); }
 const FWC = ['#ff5a4a', '#ffe066', '#7ad1ff', '#9dff8a', '#ff8ad8', '#ffb04a', '#c9a0ff'];
 const FOUNT = [];
 function launch(x, y, type) {
@@ -976,6 +1003,7 @@ function fireworks(dt, t) {
   }
   for (let i = ROCKETS.length - 1; i >= 0; i--) { const r = ROCKETS[i]; r.t += dt; r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 60 * dt; if (Math.random() < .7) SPARKS.push({ x: r.x, y: r.y + 2, vx: (Math.random() - .5) * 6, vy: 8, l: .35, col: '#ffcf7a' }); if (r.t > r.life) { if (r.type === 1) willow(r.x, r.y); else burst(r.x, r.y, r.col, r.col2); ROCKETS.splice(i, 1); } }
   for (let i = FOUNT.length - 1; i >= 0; i--) { const f = FOUNT[i]; f.t += dt; for (let k = 0; k < 5; k++) SPARKS.push({ x: f.x + (Math.random() - .5) * 2, y: f.y, vx: (Math.random() - .5) * 26, vy: -45 - Math.random() * 40, l: .7 + Math.random() * .5, col: ['#ffe066', '#ffb04a', '#ff5a4a', '#ffffff'][Math.random() * 4 | 0], g: 70 }); if (f.t > f.life) FOUNT.splice(i, 1); }
+  for (let i = HEARTS.length - 1; i >= 0; i--) { const h = HEARTS[i]; h.t += dt; if (h.t > 0) { h.y -= 14 * dt; h.x += Math.sin(h.t * 6 + i) * 6 * dt; } if (h.t > h.l) HEARTS.splice(i, 1); }
   for (let i = SPARKS.length - 1; i >= 0; i--) { const s = SPARKS[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += (s.g || 14) * dt; s.vx *= s.dr || .985; s.l -= dt; if (s.l <= 0) SPARKS.splice(i, 1); }
 }
 
@@ -999,7 +1027,7 @@ function render(t) {
     const fr2 = e.mv ? (e.st * 8 | 0) % 4 : 0;
     const lk = lookOf(f), sk8 = onBoard(f) ? 2 : 0;
     if (sk8) { P(fx, x - 9, y - 1, 18, 3, '#2a1812'); P(fx, x - 8, y - 2, 16, 3, '#c8312b'); P(fx, x - 8, y - 2, 16, 1, '#3a3a46'); P(fx, x - 9, y - 1, 1, 1, '#c8312b'); P(fx, x + 8, y - 1, 1, 1, '#c8312b'); P(fx, x - 6, y + 1, 2, 2, '#f4f0e6'); P(fx, x + 4, y + 1, 2, 2, '#f4f0e6'); }
-    const sp = sprite(lk, e.dir || 'd', sk8 ? 0 : fr2); fx.drawImage(sp, x - 12, y - sp.feet - sk8);
+    const hugging = e.hugUntil && performance.now() < e.hugUntil, sp = sprite(lk, hugging ? e.hugDir : (e.dir || 'd'), sk8 || hugging ? 0 : fr2); fx.drawImage(sp, x - 12, y - sp.feet - sk8);
     if (lk.ride === 'patineta' && !sk8) { const bxp = e.dir === 'l' ? x - 11 : x + 8; P(fx, bxp - 1, y - 23, 5, 16, '#2a1812'); P(fx, bxp, y - 22, 3, 14, '#c8312b'); P(fx, bxp, y - 22, 1, 14, '#e0574e'); P(fx, bxp - 1, y - 20, 1, 2, '#f4f0e6'); P(fx, bxp + 3, y - 11, 1, 2, '#f4f0e6'); }
   }
   // noche
@@ -1020,6 +1048,7 @@ function render(t) {
   fx.globalCompositeOperation = 'source-over';
   for (const s of SPARKS) P(fx, s.x, s.y, 1, 1, s.l > .3 ? s.col : 'rgba(255,255,255,.5)');
   for (const r of ROCKETS) { P(fx, r.x, r.y, 1, 3, '#fff2b8'); P(fx, r.x, r.y, 1, 1, '#ffffff'); }
+  for (const h of HEARTS) if (h.t > 0) drawHeart(h.x, h.y, h.col);
   for (const f of FLAKES) P(fx, f.x, f.y, f.c ? 2 : f.z, f.c ? 1 : f.z, f.c || (f.z > 1 ? '#ffffff' : 'rgba(255,255,255,.8)'));
 
   // a pantalla
@@ -1070,7 +1099,7 @@ function loop(now) {
 const anyOpen = () => !!document.querySelector('.veil.show');
 let lastFocus = null;
 function open(id, focusEl) { lastFocus = document.activeElement; document.querySelectorAll('.veil.show').forEach(v => v.classList.remove('show')); $(id).classList.add('show'); setTimeout(() => (focusEl || $(id).querySelector('button,input,textarea'))?.focus(), 30); }
-function close(id) { $(id).classList.remove('show'); if (id === 'vCard') cardId = null; lastFocus && lastFocus.focus && lastFocus.focus(); }
+function close(id) { $(id).classList.remove('show'); if (id === 'vCard') cardId = null; if (id === 'vFoto' && PH) restorePhoto(); lastFocus && lastFocus.focus && lastFocus.focus(); }
 function closeAll() { document.querySelectorAll('.veil.show').forEach(v => close(v.id)); }
 document.querySelectorAll('.veil').forEach(v => v.addEventListener('pointerdown', e => { if (e.target === v) close(v.id); }));
 let toastT;
@@ -1140,6 +1169,54 @@ function renderWho() {
 function openWho() { renderWho(); open('vWho'); }
 $('wLook').onclick = () => { S.me = null; store('nb-me', null); refreshHint(); close('vWho'); };
 $('bFw').onclick = fire;
+let hugTarget = null, lastHug = 0;
+setInterval(() => {
+  const me = S.me && ents[S.me]; let best = null, bd = 30;
+  if (me && !PH) for (const id in ents) { if (id === S.me || !S.friends[id]) continue; const d = Math.hypot(ents[id].x - me.x, ents[id].y - me.y); if (d < bd) { bd = d; best = id; } }
+  hugTarget = best; const b = $('bHug'); b.hidden = !best; if (best) b.textContent = 'Abrazar a ' + (S.friends[best].name || '');
+}, 300);
+$('bHug').onclick = () => {
+  const me = S.me && ents[S.me], t = hugTarget && ents[hugTarget]; if (!me || !t) return;
+  const now = Date.now(); if (now - lastHug < 1500) return; lastHug = now;
+  hugFx(S.me, hugTarget);
+  if (Store && S.friends[S.me]) Store.patch(S.me, { hug: { to: hugTarget, t: now } }).catch(() => {});
+};
+function buildPhoto() {
+  const ids = Object.keys(ents).filter(id => S.friends[id]).sort((a, b) => (S.friends[a].name || '').localeCompare(S.friends[b].name || ''));
+  const X0 = 80, Y0 = -94, CW = 240, CH = 190, K = 4, PADB = 0;
+  const c = mk(CW, CH), g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.drawImage(bg, X0 + PADX, Y0 + TOP, CW, CH, 0, 0, CW, CH);
+  g.fillStyle = 'rgba(14,20,60,.38)'; g.fillRect(0, 0, CW, CH);
+  const gr = g.createRadialGradient(CW / 2, CH * .62, 10, CW / 2, CH * .62, 150); gr.addColorStop(0, 'rgba(255,210,140,.28)'); gr.addColorStop(1, 'rgba(255,210,140,0)'); g.fillStyle = gr; g.fillRect(0, 0, CW, CH);
+  const out = mk(CW * K, CH * K), o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(c, 0, 0, CW * K, CH * K);
+  const order = ids.map(id => ({ id, e: ents[id] })).sort((a, b) => a.e.phy - b.e.phy);
+  for (const { id, e } of order) {
+    const f = S.friends[id], lk = lookOf(f), sp = sprite(lk, 'd', 0), sx = (e.phx - X0) * K, sy = (e.phy - Y0) * K;
+    o.fillStyle = 'rgba(20,20,40,.35)'; o.fillRect(sx - 6 * K, sy - K, 12 * K, 2 * K);
+    if (lk.pet && lk.pet !== 'ninguna') { const ps = petSprite(lk.pet, false, 0); o.drawImage(ps, sx + 6 * K, sy - 13 * K, 16 * K, 14 * K); }
+    o.drawImage(sp, sx - 12 * K, sy - sp.feet * K, 24 * K, sp.height * K);
+  }
+  o.textAlign = 'center'; o.textBaseline = 'middle';
+  for (const { id, e } of order) { const sx = (e.phx - X0) * K, sy = (e.phy - Y0) * K + 8; o.font = '600 15px "Pixelify Sans",sans-serif'; const n = S.friends[id].name || '', w = o.measureText(n).width + 10; o.fillStyle = 'rgba(42,24,12,.85)'; o.fillRect(sx - w / 2, sy - 9, w, 18); o.fillStyle = '#fff4dc'; o.fillText(n, sx, sy); }
+  for (let i = 0; i < 120; i++) { o.fillStyle = FWC[i % FWC.length]; o.fillRect(Math.random() * out.width, Math.random() * out.height * .45, 6, 3); }
+  const top = o.createLinearGradient(0, 0, 0, 150); top.addColorStop(0, 'rgba(10,8,30,.85)'); top.addColorStop(1, 'rgba(10,8,30,0)'); o.fillStyle = top; o.fillRect(0, 0, out.width, 150);
+  o.font = '700 64px "Pixelify Sans",sans-serif'; o.lineWidth = 10; o.strokeStyle = '#3a200d'; o.strokeText('¡Feliz 2027!', out.width / 2, 62); o.fillStyle = '#f4c542'; o.fillText('¡Feliz 2027!', out.width / 2, 62);
+  const bot = o.createLinearGradient(0, out.height - 120, 0, out.height); bot.addColorStop(0, 'rgba(10,8,30,0)'); bot.addColorStop(1, 'rgba(10,8,30,.9)'); o.fillStyle = bot; o.fillRect(0, out.height - 120, out.width, 120);
+  o.font = '600 30px "Pixelify Sans",sans-serif'; o.lineWidth = 6; o.strokeText('Gracias a todos por este 2026', out.width / 2, out.height - 62); o.fillStyle = '#fff4dc'; o.fillText('Gracias a todos por este 2026', out.width / 2, out.height - 62);
+  o.font = '400 20px "Pixelify Sans",sans-serif'; o.fillStyle = '#f4c542'; o.fillText('Parque Caldas · Popayán · 31 de diciembre de 2026', out.width / 2, out.height - 26);
+  return out.toDataURL('image/png');
+}
+let phBack = null;
+$('bFoto').onclick = () => {
+  if (PH) return;
+  const ids = Object.keys(ents).filter(id => S.friends[id]).sort((a, b) => (S.friends[a].name || '').localeCompare(S.friends[b].name || ''));
+  const per = 7, rows = Math.ceil(ids.length / per);
+  phBack = {}; ids.forEach((id, i) => { const e = ents[id], r = i / per | 0, inRow = Math.min(per, ids.length - r * per), c = i % per; phBack[id] = [e.x, e.y]; e.phx = 200 + (c - (inRow - 1) / 2) * 27; e.phy = 4 + (rows - 1 - r) * 0 + r * 28; });
+  PH = true; follow = false; centerOn(200, 10, 1); $('hint').textContent = '¡Todos a la foto! Sonrían…';
+  setTimeout(() => { $('fotoImg').src = $('fotoDl').href = buildPhoto(); open('vFoto', $('fotoDl')); }, 2600);
+};
+function restorePhoto() { for (const id in phBack || {}) if (ents[id]) { ents[id].x = phBack[id][0]; ents[id].y = phBack[id][1]; ents[id].tx = ents[id].x; ents[id].ty = ents[id].y; } PH = null; follow = true; refreshHint(); }
+$('fotoClose').onclick = () => close('vFoto');
 $('bSk8').onclick = () => { const f = S.me && S.friends[S.me]; if (!f) return; const v = f.onBoard === false; save(Store.patch(S.me, { onBoard: v }), v ? '¡A patinar!' : 'Patineta bajo el brazo'); };
 
 /* ---------- Admin ---------- */
