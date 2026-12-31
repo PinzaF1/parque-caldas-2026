@@ -41,6 +41,7 @@ button,input,textarea,select{font:inherit}
 .btn:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 #9a5a24,0 1px 0 #2a150a}
 .btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn.on{background:#3f8a4e;box-shadow:inset 0 -4px 0 #2a6136,inset 0 2px 0 #7cc489,0 3px 0 #2a150a}
+.btn#bMus{font-size:22px;min-width:52px;padding:2px 12px}
 .btn.red{background:var(--red);box-shadow:inset 0 -4px 0 #8a1f1a,inset 0 2px 0 #ea6a5f,0 3px 0 #2a150a}
 @media(max-width:480px){.btn{padding:4px 11px;font-size:15px}#tools{gap:6px}}
 #mode{font-size:13px;color:#d8d2ff;text-shadow:1px 1px 0 #000;text-align:center}
@@ -50,14 +51,9 @@ button,input,textarea,select{font:inherit}
 <nav id="bar">
   <div id="hint">Elige tu personaje para caminar por la plaza</div>
   <div id="tools">
-    <button class="btn" id="bWho" type="button">Quién soy</button>
-    <button class="btn on" id="bPh" type="button" aria-pressed="true">Frases</button>
-    <button class="btn" id="bMus" type="button" aria-pressed="false">Música</button>
-    <button class="btn" id="bOut" type="button" aria-label="Alejar">−</button>
-    <button class="btn" id="bIn" type="button" aria-label="Acercar">+</button>
+    <button class="btn" id="bMus" type="button" aria-pressed="false" aria-label="Música" title="Música">♪</button>
     <button class="btn red" id="bFw" type="button" hidden>Pólvora</button>
     <button class="btn" id="bSk8" type="button" hidden>Bajar de la patineta</button>
-    <button class="btn" id="bAdm" type="button">Admin</button>
   </div>
   <div id="mode"></div>
 </nav>
@@ -217,9 +213,9 @@ label{display:block;font-weight:600;margin:10px 0 4px}
 const FIREBASE_URL = "";
 /* SUPABASE: pega aquí la Project URL y la anon (public) key de tu proyecto.
    Nunca pegues la service_role key. */
-const SUPABASE_URL = "";
-const SUPABASE_ANON_KEY = "";
-const ADMIN_PIN = "2412";
+const SUPABASE_URL = "https://bogedztwnlcameczmcyr.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJvZ2VkenR3bmxjYW1lY3ptY3lyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDYyNDIsImV4cCI6MjExNDE4MjI0Mn0.6liEMDU4nwLspL4NDHiCuIyAZomc2iTfrK7-NUQYLQ4";
+const ADMIN_PIN = "popayan31";
 /* =========================================== */
 
 const W = 400, H = 300, TOP = 86, PADX = 120, BOT = 120, WW = W + PADX * 2, HH = TOP + H + BOT, VIEWH = TOP + H;
@@ -729,7 +725,7 @@ function applyFriends(map) {
     const hasPos = typeof f.x === 'number' && typeof f.y === 'number';
     const [sx, sy] = hasPos ? [f.x, f.y] : spot(i, ids.length);
     if (!e) e = ents[id] = { x: sx, y: sy, tx: sx, ty: sy, sx, sy, dir: f.dir || 'd', mv: false, st: 0, wait: 1 + Math.random() * 4, remoteT: -1e9, fw: f.fw };
-    else if (f.fw && f.fw !== e.fw) { e.fw = f.fw; if (id !== S.me) launch(e.x, e.y); }
+    else if (f.fw && f.fw !== e.fw) { e.fw = f.fw; if (id !== S.me) launch(e.x, e.y, f.fwT); }
     else if (id !== S.me && (e.sx !== sx || e.sy !== sy)) { e.sx = sx; e.sy = sy; e.tx = sx; e.ty = sy; e.remoteT = performance.now(); e.wait = 0; if (Math.hypot(e.x - sx, e.y - sy) > 160) { e.x = sx; e.y = sy; } }
   });
   for (const id in ents) if (!S.friends[id]) delete ents[id];
@@ -829,7 +825,6 @@ async function connect() {
   Store = st; S.mode = st.mode;
   $('mode').textContent = st.mode === 'local' ? 'Modo de prueba: invitados de ejemplo, los cambios solo se ven en este dispositivo.' : '';
   st.subscribe((kind, val) => { if (kind === 'friends') applyFriends(val); else applySettings(val); });
-  if (!S.me) setTimeout(() => { if (!S.me && !anyOpen()) openWho(); }, 900);
 }
 const save = (p, okMsg) => p.then(() => okMsg && toast(okMsg)).catch(() => toast('No se pudo guardar. Revisa tu conexión o tus permisos.'));
 
@@ -861,7 +856,16 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const k = { ArrowUp: 'u', ArrowDown: 'd', ArrowLeft: 'l', ArrowRight: 'r', w: 'u', s: 'd', a: 'l', d: 'r', W: 'u', S: 'd', A: 'l', D: 'r' }[e.key]; if (k) keys[k] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
+function zoomAt(f, sx, sy) { const wx = sx / scale + camX, wy = sy / scale + camY; S.zoom = Math.max(.45, Math.min(3, S.zoom * f)); resize(); camX = wx - sx / scale; camY = wy - sy / scale; follow = false; }
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY); }, { passive: false });
+const PTS = new Map(); let pinch = null;
+cv.addEventListener('pointerdown', e => {
+  PTS.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (PTS.size === 2) { const [a, b] = [...PTS.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; drag = null; return; }
+  drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (er) {} });
+cv.addEventListener('pointermove', e => { if (!PTS.has(e.pointerId)) return; PTS.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && PTS.size >= 2) { const [a, b] = [...PTS.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1; zoomAt(d / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2); pinch.d = d; } }, true);
+const endPt = e => { PTS.delete(e.pointerId); if (PTS.size < 2) pinch = null; };
+cv.addEventListener('pointerup', endPt, true); cv.addEventListener('pointercancel', endPt, true);
 cv.addEventListener('pointermove', e => {
   if (!drag || drag.id !== e.pointerId) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -882,7 +886,7 @@ function onTap(wx, wy) {
   if (wx > 302 && wx < 334 && wy < -14) return info('La Torre del Reloj', 'La nariz de Popayán. Dicen que su reloj no tiene minutero porque en la Ciudad Blanca el tiempo no pasa… pero esta noche sí cuenta hasta el año nuevo.');
   if (wx > 298 && wx < 366 && wy > 100 && wy < 156) return info('El letrero del año nuevo', 'Se enciende cuando suenan las doce campanadas. Antes de eso: doce uvas, doce deseos.');
   if (wx > 328 && wx < 352 && wy > 200 && wy < 246) return info('El año viejo', 'Relleno de aserrín y de todo lo malo del año. A la medianoche se despide en llamas para que el nuevo año llegue limpio.');
-  if (!S.me || !ents[S.me]) { openWho(); return; }
+  if (!S.me || !ents[S.me]) { toast('Toca a tu personaje y elige «Este soy yo»'); return; }
   const me = ents[S.me];
   me.goal = [Math.max(-PADX + 6, Math.min(W + PADX - 6, wx)), Math.max(-8, Math.min(H + BOT - 6, wy))];
   me.stuck = 0; follow = true; mark = { x: me.goal[0], y: me.goal[1], t: 0 };
@@ -954,7 +958,13 @@ seedV = 99;
 const FLAKES = Array.from({ length: 110 }, () => ({ x: rnd() * WW - PADX, y: rnd() * HH - TOP, s: .3 + rnd() * .8, z: 1, p: rnd() * 6, c: ['#f4c542', '#ff5a8a', '#7ad1ff', '#9dff8a', '#e0e0f0', '#ffb04a'][rnd() * 6 | 0] }));
 const SPARKS = [], ROCKETS = [];
 const FWC = ['#ff5a4a', '#ffe066', '#7ad1ff', '#9dff8a', '#ff8ad8', '#ffb04a', '#c9a0ff'];
-function launch(x, y) { ROCKETS.push({ x, y: y - 26, vx: (Math.random() - .5) * 16, vy: -120 - Math.random() * 40, t: 0, life: .7 + Math.random() * .4, col: FWC[Math.random() * FWC.length | 0], col2: FWC[Math.random() * FWC.length | 0] }); }
+const FOUNT = [];
+function launch(x, y, type) {
+  if (type === undefined) type = Math.random() * 3 | 0;
+  if (type === 2) { FOUNT.push({ x, y: y - 2, t: 0, life: 2.4 }); return type; }
+  ROCKETS.push({ x, y: y - 26, vx: (Math.random() - .5) * 16, vy: -120 - Math.random() * 40, t: 0, life: .7 + Math.random() * .4, type, col: FWC[Math.random() * FWC.length | 0], col2: FWC[Math.random() * FWC.length | 0] }); return type;
+}
+function willow(x, y) { const n = 46; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = 14 + Math.random() * 14; SPARKS.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, l: 2.4 + Math.random() * .8, col: i % 4 ? '#ffd27a' : '#fff2b8', g: 10, dr: .96 }); } for (let i = 0; i < 14; i++) SPARKS.push({ x, y, vx: (Math.random() - .5) * 50, vy: (Math.random() - .5) * 50, l: .5, col: '#ffffff' }); }
 function burst(x, y, col, col2) { const n = 28 + (Math.random() * 14 | 0); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, v = 20 + Math.random() * 22; SPARKS.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.2 + Math.random() * .5, col: i % 3 ? col : col2 }); } }
 let nextFw = 3;
 function fireworks(dt, t) {
@@ -964,8 +974,9 @@ function fireworks(dt, t) {
     const x = -80 + Math.random() * 560, y = -TOP + 6 + Math.random() * 30, col = ['#ff5a4a', '#ffe066', '#7ad1ff', '#9dff8a', '#ff8ad8'][Math.random() * 5 | 0];
     for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2, v = 18 + Math.random() * 16; SPARKS.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1.3, col }); }
   }
-  for (let i = ROCKETS.length - 1; i >= 0; i--) { const r = ROCKETS[i]; r.t += dt; r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 60 * dt; if (Math.random() < .7) SPARKS.push({ x: r.x, y: r.y + 2, vx: (Math.random() - .5) * 6, vy: 8, l: .35, col: '#ffcf7a' }); if (r.t > r.life) { burst(r.x, r.y, r.col, r.col2); ROCKETS.splice(i, 1); } }
-  for (let i = SPARKS.length - 1; i >= 0; i--) { const s = SPARKS[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 14 * dt; s.vx *= .985; s.l -= dt; if (s.l <= 0) SPARKS.splice(i, 1); }
+  for (let i = ROCKETS.length - 1; i >= 0; i--) { const r = ROCKETS[i]; r.t += dt; r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 60 * dt; if (Math.random() < .7) SPARKS.push({ x: r.x, y: r.y + 2, vx: (Math.random() - .5) * 6, vy: 8, l: .35, col: '#ffcf7a' }); if (r.t > r.life) { if (r.type === 1) willow(r.x, r.y); else burst(r.x, r.y, r.col, r.col2); ROCKETS.splice(i, 1); } }
+  for (let i = FOUNT.length - 1; i >= 0; i--) { const f = FOUNT[i]; f.t += dt; for (let k = 0; k < 5; k++) SPARKS.push({ x: f.x + (Math.random() - .5) * 2, y: f.y, vx: (Math.random() - .5) * 26, vy: -45 - Math.random() * 40, l: .7 + Math.random() * .5, col: ['#ffe066', '#ffb04a', '#ff5a4a', '#ffffff'][Math.random() * 4 | 0], g: 70 }); if (f.t > f.life) FOUNT.splice(i, 1); }
+  for (let i = SPARKS.length - 1; i >= 0; i--) { const s = SPARKS[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += (s.g || 14) * dt; s.vx *= s.dr || .985; s.l -= dt; if (s.l <= 0) SPARKS.splice(i, 1); }
 }
 
 /* ---------- Dibujo ---------- */
@@ -1000,6 +1011,7 @@ function render(t) {
     { x: 200, y: 125, r: 44, a: .8 }, { x: 200, y: -40, r: 80, a: .7 }, { x: 318, y: -58, r: 30, a: .8 }, { x: 60, y: -36, r: 30, a: .5 }, { x: 352, y: -36, r: 30, a: .5 }, { x: 262, y: 194, r: 40, a: fl(3) }, { x: 333, y: 140, r: 26, a: .7 }, { x: 333, y: 106, r: 18, a: .9 }
   ]);
   for (const l of L) { const g = lx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r); g.addColorStop(0, 'rgba(0,0,0,' + l.a + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = g; lx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2); }
+  for (const f of FOUNT) { const g = lx.createRadialGradient(f.x, f.y - 10, 0, f.x, f.y - 10, 30); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = g; lx.fillRect(f.x - 30, f.y - 40, 60, 60); }
   for (const r of ROCKETS) { const g = lx.createRadialGradient(r.x, r.y, 0, r.x, r.y, 12); g.addColorStop(0, 'rgba(0,0,0,.4)'); g.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = g; lx.fillRect(r.x - 12, r.y - 12, 24, 24); }
   for (const s of SPARKS) { const g = lx.createRadialGradient(s.x, s.y, 0, s.x, s.y, 10); g.addColorStop(0, 'rgba(0,0,0,' + (.35 * s.l) + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); lx.fillStyle = g; lx.fillRect(s.x - 10, s.y - 10, 20, 20); }
   fx.setTransform(1, 0, 0, 1, 0, 0); fx.drawImage(lt, 0, 0); fx.setTransform(1, 0, 0, 1, PADX, TOP);
@@ -1105,15 +1117,15 @@ function choose(id) {
   refreshHint();
   const f = S.friends[id]; if (f) toast('¡Hola, ' + f.name + '! Feliz año nuevo');
 }
-let lastFw = 0;
-function fire() { const me = S.me && ents[S.me]; if (!me) return; const now = Date.now(); if (now - lastFw < 900) return; lastFw = now; launch(me.x, me.y); me.fw = now; if (Store && S.friends[S.me]) Store.patch(S.me, { fw: now }).catch(() => {}); }
+let lastFw = 0, fwN = -1;
+function fire() { const me = S.me && ents[S.me]; if (!me) return; const now = Date.now(); if (now - lastFw < 900) return; lastFw = now; fwN = (fwN + 1) % 3; const ty = launch(me.x, me.y, fwN); me.fw = now; if (Store && S.friends[S.me]) Store.patch(S.me, { fw: now, fwT: ty }).catch(() => {}); }
 function refreshSk8() { $('bFw').hidden = !(S.me && S.friends[S.me]); const f = S.me && S.friends[S.me], has = !!f && lookOf(f).ride === 'patineta'; $('bSk8').hidden = !has; if (has) $('bSk8').textContent = f.onBoard === false ? 'Subir a la patineta' : 'Bajar de la patineta'; }
 function refreshHint() {
   refreshSk8();
   const h = $('hint');
   if (!Object.keys(S.friends).length) h.textContent = S.loaded ? 'La plaza espera a sus invitados. Quien organiza los agrega desde Admin.' : 'Cargando la plaza…';
-  else if (S.me && S.friends[S.me]) h.textContent = 'Toca el suelo para caminar · Pólvora para lanzar un volador · toca a alguien para ver su tarjeta';
-  else h.textContent = 'Toca a alguien para ver su tarjeta, o elige tu personaje en Quién soy';
+  else if (S.me && S.friends[S.me]) h.textContent = 'Toca el suelo para caminar · Pólvora para lanzar · rueda del mouse o dos dedos para acercar';
+  else h.textContent = 'Toca a tu personaje y elige «Este soy yo» · rueda del mouse o dos dedos para acercar';
 }
 function renderWho() {
   const L = $('wList'); L.textContent = '';
@@ -1126,17 +1138,14 @@ function renderWho() {
   $('wEmpty').hidden = Object.keys(S.friends).length > 0;
 }
 function openWho() { renderWho(); open('vWho'); }
-$('bWho').onclick = openWho;
 $('wLook').onclick = () => { S.me = null; store('nb-me', null); refreshHint(); close('vWho'); };
 $('bFw').onclick = fire;
 $('bSk8').onclick = () => { const f = S.me && S.friends[S.me]; if (!f) return; const v = f.onBoard === false; save(Store.patch(S.me, { onBoard: v }), v ? '¡A patinar!' : 'Patineta bajo el brazo'); };
-$('bPh').onclick = () => { S.showPh = !S.showPh; $('bPh').classList.toggle('on', S.showPh); $('bPh').setAttribute('aria-pressed', S.showPh); };
-$('bIn').onclick = () => { S.zoom = Math.min(2.4, S.zoom * 1.25); resize(); };
-$('bOut').onclick = () => { S.zoom = Math.max(.5, S.zoom / 1.25); resize(); };
 
 /* ---------- Admin ---------- */
 try { S.admin = sessionStorage.getItem('nb-adm') === '1'; } catch (e) {}
-$('bAdm').onclick = () => { if (S.admin) openAdmin(); else { $('pErr').hidden = true; $('pIn').value = ''; open('vPin', $('pIn')); } };
+const openAdm = () => { if (S.admin) openAdmin(); else { $('pErr').hidden = true; $('pIn').value = ''; open('vPin', $('pIn')); } };
+addEventListener('hashchange', () => { if (location.hash === '#admin') openAdm(); });
 $('pClose').onclick = () => close('vPin');
 $('pForm').onsubmit = e => { e.preventDefault(); if ($('pIn').value.trim() === ADMIN_PIN) { S.admin = true; try { sessionStorage.setItem('nb-adm', '1'); } catch (er) {} openAdmin(); } else $('pErr').hidden = false; };
 function openAdmin() { $('aBan').value = S.settings.banner || ''; renderAdmin(); open('vAdm'); }
@@ -1247,12 +1256,26 @@ function playSong() {
   BASS.forEach((n, i) => { const b0 = t0 + (2 + i * 8) * e; note(n, b0, 4 * e * .9, 'triangle', .09); note(n + 7, b0 + 4 * e, 4 * e * .8, 'triangle', .06); });
   musT = setTimeout(playSong, (t - t0 + 1.2) * 1000);
 }
+/* Canciones propias: pon los MP3 en la carpeta musica/ con estos nombres.
+   Si no están, suena la melodía de 8 bits. */
+const SONGS = ['musica/cancion1.mp3', 'musica/cancion2.mp3', 'musica/cancion3.mp3'];
+let song = null, songIdx = 0, songFails = 0;
+function playChip() {
+  if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination); }
+  AC.resume(); master.gain.setValueAtTime(.8, AC.currentTime); playSong();
+}
+function playTrack() {
+  if (!musOn) return;
+  if (songFails >= SONGS.length) { playChip(); return; }
+  if (!song) { song = new Audio(); song.preload = 'auto'; song.volume = .7; song.addEventListener('ended', () => { songIdx = (songIdx + 1) % SONGS.length; playTrack(); }); song.addEventListener('error', () => { songFails++; songIdx = (songIdx + 1) % SONGS.length; playTrack(); }); }
+  song.src = SONGS[songIdx];
+  song.play().then(() => { songFails = 0; }).catch(() => {});
+}
 $('bMus').onclick = () => {
   try {
-    if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .8; master.connect(AC.destination); }
     musOn = !musOn; $('bMus').classList.toggle('on', musOn); $('bMus').setAttribute('aria-pressed', musOn);
-    if (musOn) { AC.resume(); master.gain.setValueAtTime(.8, AC.currentTime); playSong(); }
-    else { clearTimeout(musT); master.gain.setValueAtTime(0, AC.currentTime); AC.close(); AC = null; }
+    if (musOn) playTrack();
+    else { if (song) song.pause(); clearTimeout(musT); if (AC) { master.gain.setValueAtTime(0, AC.currentTime); AC.close(); AC = null; } }
   } catch (e) { toast('Tu navegador no deja reproducir música aquí'); }
 };
 
@@ -1264,7 +1287,7 @@ requestAnimationFrame(loop);
 (document.fonts && document.fonts.load ? document.fonts.load('600 13px "Pixelify Sans"') : Promise.resolve()).catch(() => {});
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ zoom: S.zoom, ph: S.showPh }));
-const start = d => { if (d && d.zoom) { S.zoom = d.zoom; resize(); } if (d && d.ph === false) $('bPh').click(); connect(); };
+const start = d => { if (d && d.zoom) { S.zoom = d.zoom; resize(); } connect(); if (location.hash === '#admin') setTimeout(openAdm, 1500); };
 if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
 </script>
