@@ -193,6 +193,7 @@ label{display:block;font-weight:600;margin:10px 0 4px}
     <label for="eTips">Segundo color del pelo</label><select id="eTips"></select>
     <label for="eTipMode">Dónde va ese color</label><select id="eTipMode"><option value="puntas">En las puntas</option><option value="debajo">En la capa de abajo</option><option value="raices">Raíz de ese color arriba</option></select>
     <label for="eStyle">Peinado</label><select id="eStyle"></select>
+    <label for="eBangs">Capul (flequillo)</label><select id="eBangs"><option value="si">Con capul</option><option value="no">Sin capul, frente despejada</option></select>
     <label for="eTop">Parte de arriba</label><select id="eTop"></select>
     <div id="eNumWrap"><label for="eNum">Número en la espalda</label><input type="text" id="eNum" maxlength="2" inputmode="numeric"></div>
     <label>Color de la parte de arriba</label><div class="sw" id="eShirt"></div>
@@ -413,9 +414,10 @@ function paintChar(c, L, dir, f) {
   } else {
     H(8, 4, 8, 1); H(7, 5, 10, 1); H(6, 6, 12, 3); Q(9, 5, 4, 1, hr3); Q(8, 6, 2, 1, hr3);
     if (RAIZ) { Q(8, 4, 8, 1, hb); Q(9, 5, 6, 1, hb); if (dir !== 'u') { Q(11, 6, 2, 2, hb); Q(10, 5, 1, 1, mix(hb, hr, .5)); Q(13, 5, 1, 1, mix(hb, hr, .5)); } else Q(10, 6, 4, 1, mix(hb, hr, .5)); }
-    if (dir === 'd') { Q(6, 9, 4, 1, hr); Q(11, 9, 3, 1, hr); Q(15, 9, 3, 1, hr); Q(6, 10, 1, 3, hr); Q(17, 10, 1, 3, hr); Q(9, 9, 1, 1, hr2); Q(14, 9, 1, 1, hr2); }
-    if (dir === 'l') { Q(6, 9, 3, 1, hr); H(11, 9, 7, 4); H(13, 13, 5, 2); }
-    if (dir === 'r') { Q(15, 9, 3, 1, hr); H(6, 9, 7, 4); H(6, 13, 5, 2); }
+    const NB = L.bangs === 'no';
+    if (dir === 'd') { if (NB) { Q(6, 9, 2, 1, hr); Q(16, 9, 2, 1, hr); Q(6, 10, 1, 4, hr); Q(17, 10, 1, 4, hr); Q(11, 6, 2, 3, sk); Q(10, 8, 1, 1, hr2); Q(13, 8, 1, 1, hr2); Q(8, 8, 2, 1, sk); Q(14, 8, 2, 1, sk); } else { Q(6, 9, 4, 1, hr); Q(11, 9, 3, 1, hr); Q(15, 9, 3, 1, hr); Q(6, 10, 1, 3, hr); Q(17, 10, 1, 3, hr); Q(9, 9, 1, 1, hr2); Q(14, 9, 1, 1, hr2); } }
+    if (dir === 'l') { if (!NB) Q(6, 9, 3, 1, hr); else Q(6, 8, 3, 1, sk); H(11, 9, 7, 4); H(13, 13, 5, 2); }
+    if (dir === 'r') { if (!NB) Q(15, 9, 3, 1, hr); else Q(15, 8, 3, 1, sk); H(6, 9, 7, 4); H(6, 13, 5, 2); }
     if (dir === 'u') { H(6, 9, 12, 7); Q(7, 16, 10, 1, hr2); }
     if (UND && st === 'corto') { if (dir === 'd') { U(6, 11, 1, 2); U(17, 11, 1, 2); } if (dir === 'l') U(13, 14, 5, 1); if (dir === 'r') U(6, 14, 5, 1); if (dir === 'u') { U(7, 15, 10, 1); U(6, 13, 1, 3); U(17, 13, 1, 3); } }
     if ((st === 'largo' || st === 'lisolargo' || st === 'melena') && dir === 'd') { const sw = st === 'melena' ? 1 : 2; H(5, 9, sw, LB - 8); H(19 - sw, 9, sw, LB - 8); Q(5, LB, 2, 1, endC); Q(17, LB, 2, 1, endC); U(6, 15, 1, LB - 14); U(17, 15, 1, LB - 14); }
@@ -455,7 +457,7 @@ function outline(a, w, h) {
   oc.drawImage(a, 0, 0); return s;
 }
 function sprite(L, dir, f) {
-  const key = [L.skin, L.hair, L.style, L.shirt, L.pants, L.hat, L.bottom, L.top, L.num, L.shoes, L.face, L.glasses, L.hands, L.height, L.bag, L.hair2, L.tipMode, L.neck, L.print, L.printC, L.jacket, dir, f].join('|');
+  const key = [L.skin, L.hair, L.style, L.shirt, L.pants, L.hat, L.bottom, L.top, L.num, L.shoes, L.face, L.glasses, L.hands, L.height, L.bag, L.hair2, L.tipMode, L.bangs, L.neck, L.print, L.printC, L.jacket, dir, f].join('|');
   let s = SPR.get(key); if (s) return s;
   const a = mk(24, 40); paintChar(a.getContext('2d'), L, dir, f);
   if (L.height === 'alto') {
@@ -1252,6 +1254,7 @@ function swatches(el, list, key) {
 $('eStyle').innerHTML = STYLES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 $('eHat').innerHTML = HATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 $('eStyle').onchange = () => { edLook.style = $('eStyle').value; drawPrev(); };
+$('eBangs').onchange = () => { edLook.bangs = $('eBangs').value; drawPrev(); };
 $('eHat').onchange = () => { edLook.hat = $('eHat').value; drawPrev(); };
 $('eBottom').innerHTML = BOTTOMS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 $('ePet').innerHTML = PETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
@@ -1294,7 +1297,7 @@ function openEditor(id) {
   edLook = f ? lookOf(f) : { skin: SKINS[Math.random() * SKINS.length | 0], hair: HAIRS[Math.random() * HAIRS.length | 0], style: STYLES[Math.random() * 5 | 0][0], shirt: CLOTH[Math.random() * CLOTH.length | 0], pants: CLOTH[6], hat: HATS[Math.random() * 5 | 0][0], bottom: 'pantalon', pet: 'ninguna', top: 'camisa', num: '', shoes: 'zapatos' };
   $('eTitle').textContent = f ? 'Editar a ' + (f.name || '') : 'Nuevo invitado';
   $('eName').value = f ? f.name || '' : ''; $('eDesc').value = f ? f.desc || '' : ''; $('eGift').value = f ? f.gift || '' : '';
-  $('eStyle').value = edLook.style; $('eHat').value = edLook.hat; $('eBottom').value = edLook.bottom || 'pantalon'; $('ePet').value = edLook.pet || 'ninguna'; $('eTop').value = edLook.top || 'camisa'; $('eShoes').value = edLook.shoes || 'zapatos'; $('eFace').value = edLook.face || 'neutro'; $('eGlass').value = edLook.glasses || 'no'; $('eHeight').value = edLook.height || 'normal'; $('eHands').value = edLook.hands || 'nada'; $('eBag').value = edLook.bag || 'no'; $('eRide').value = edLook.ride || 'no'; $('eNeck').value = edLook.neck || 'no'; $('ePrint').value = edLook.print || 'no'; $('ePrintC').value = edLook.printC || ''; $('eJacket').value = edLook.jacket || ''; $('eTips').value = edLook.hair2 || ''; $('eTipMode').value = edLook.tipMode || 'puntas'; $('ePetName').value = edLook.petName || ''; $('eNum').value = edLook.num || ''; $('eNumWrap').hidden = edLook.top !== 'futbol';
+  $('eStyle').value = edLook.style; $('eBangs').value = edLook.bangs || 'si'; $('eHat').value = edLook.hat; $('eBottom').value = edLook.bottom || 'pantalon'; $('ePet').value = edLook.pet || 'ninguna'; $('eTop').value = edLook.top || 'camisa'; $('eShoes').value = edLook.shoes || 'zapatos'; $('eFace').value = edLook.face || 'neutro'; $('eGlass').value = edLook.glasses || 'no'; $('eHeight').value = edLook.height || 'normal'; $('eHands').value = edLook.hands || 'nada'; $('eBag').value = edLook.bag || 'no'; $('eRide').value = edLook.ride || 'no'; $('eNeck').value = edLook.neck || 'no'; $('ePrint').value = edLook.print || 'no'; $('ePrintC').value = edLook.printC || ''; $('eJacket').value = edLook.jacket || ''; $('eTips').value = edLook.hair2 || ''; $('eTipMode').value = edLook.tipMode || 'puntas'; $('ePetName').value = edLook.petName || ''; $('eNum').value = edLook.num || ''; $('eNumWrap').hidden = edLook.top !== 'futbol';
   swatches($('eSkin'), SKINS, 'skin'); swatches($('eHair'), HAIRS, 'hair'); swatches($('eShirt'), CLOTH, 'shirt'); swatches($('ePants'), CLOTH, 'pants');
   prevDir = 0; drawPrev(); open('vEd', $('eName'));
 }
