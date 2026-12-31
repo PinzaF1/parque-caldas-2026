@@ -265,7 +265,7 @@ const FACES = [['neutro', 'Sencillos'], ['masc', 'Masculinos (sin rubor, cejas m
 const GLASSES = [['no', 'Sin gafas'], ['transparentes', 'Gafas transparentes'], ['negras', 'Gafas negras'], ['metal', 'Gafas de metal']];
 const SHOES = [['zapatos', 'Zapatos'], ['negros', 'Tenis negros'], ['tenis', 'Tenis blancos']];
 const BOTTOMS = [['pantalon', 'Pantalón'], ['falda', 'Falda']];
-const PETS = [['ninguna', 'Ninguna'], ['gato', 'Gatito atigrado'], ['gatonegro', 'Gatito negro'], ['perro', 'Perrito'], ['pastor', 'Pastor alemán']];
+const PETS = [['ninguna', 'Ninguna'], ['gato', 'Gatito atigrado'], ['gatonegro', 'Gatito negro'], ['perro', 'Perrito'], ['pastor', 'Pastor alemán'], ['chihuahua', 'Chihuahua']];
 const DEF = { skin: SKINS[1], hair: HAIRS[1], style: 'corto', shirt: CLOTH[0], pants: CLOTH[6], hat: 'santa', bottom: 'pantalon', pet: 'ninguna', top: 'camisa', num: '', shoes: 'zapatos' };
 const lookOf = f => Object.assign({}, DEF, (f && f.look) || {});
 
@@ -485,6 +485,12 @@ function petSprite(kind, left, f) {
     Q(1, 1, 1, 3, B); Q(0, 0, 1, 2, B); Q(2, 4, 7, 4, B); Q(3, 7, 5, 1, Lg); Q(4, 4, 1, 3, D); Q(6, 4, 1, 3, D);
     Q(7, 1, 5, 5, B); Q(7, 0, 1, 1, B); Q(11, 0, 1, 1, B); Q(9, 1, 1, 1, D); Q(10, 4, 2, 1, Lg); Q(10, 2, 1, 1, '#222222'); Q(11, 3, 1, 1, '#f08aa0');
     Q(2 + leg, 8, 1, 2, B); Q(4, 8, 1, 2 - leg, B); Q(7 - leg, 8, 1, 2, B); Q(8, 8, 1, 2 - leg, B);
+  } else if (kind === 'chihuahua') {
+    const T = '#c07a3e', D = '#8a5228', Lt = '#dca068', E = '#f0a8a0', K = '#1c1618';
+    Q(1, 3, 1, 1, T); Q(0, 2, 1, 1, T); Q(3, 5, 5, 3, T); Q(4, 7, 3, 1, Lt);
+    Q(7, 2, 4, 4, T); Q(6, -1, 2, 3, T); Q(10, -1, 2, 3, T); Q(7, 0, 1, 2, E); Q(10, 0, 1, 2, E);
+    Q(11, 4, 2, 2, D); Q(12, 4, 1, 1, K); Q(11, 5, 2, 1, K); Q(9, 3, 1, 1, K); Q(8, 4, 1, 1, Lt);
+    Q(3 + leg, 8, 1, 2, T); Q(4, 8, 1, 2 - leg, T); Q(7 - leg, 8, 1, 2, T); Q(8, 8, 1, 2 - leg, T);
   } else if (kind === 'pastor') {
     const T = '#c8873e', D = '#26222a', Lt = '#e2b06a';
     Q(0, 2, 1, 2, D); Q(1, 3, 1, 2, T); Q(0, 4, 1, 1, T); Q(2, 4, 7, 4, T); Q(2, 4, 6, 2, D); Q(3, 7, 5, 1, Lt);
@@ -1115,7 +1121,7 @@ function fillCard(id, soft) {
   const f = S.friends[id]; if (!f) { close('vCard'); return; }
   const mine = id === S.me;
   $('cName').textContent = f.name || '';
-  const lk = lookOf(f), petTxt = lk.pet && lk.pet !== 'ninguna' ? '\n\nLa acompaña ' + (lk.petName ? lk.petName + ', su ' : 'su ') + ({ gato: 'gatito atigrado', gatonegro: 'gatito negro', perro: 'perrito', pastor: 'pastor alemán' }[lk.pet] || 'mascota') + '.' : '';
+  const lk = lookOf(f), petTxt = lk.pet && lk.pet !== 'ninguna' ? '\n\nLa acompaña ' + (lk.petName ? lk.petName + ', su ' : 'su ') + ({ gato: 'gatito atigrado', gatonegro: 'gatito negro', perro: 'perrito', pastor: 'pastor alemán', chihuahua: 'chihuahua' }[lk.pet] || 'mascota') + '.' : '';
   $('cDesc').textContent = petTxt.trim(); $('cDesc').hidden = !petTxt;
   const port = $('cPort'); port.textContent = ''; port.appendChild(portrait(lookOf(f), 3));
   const gw = $('cGiftWrap'); gw.textContent = '';
